@@ -1,0 +1,4 @@
+{"symbol":"DEMO","price":100.0,"offset_s":0,"source_s":1700000000}
+{"symbol":"DEMO","price":100.0,"offset_s":2,"source_s":1700000002}
+{"symbol":"DEMO","price":100.2,"offset_s":4,"source_s":1700000004}
+{"symbol":"DEMO","price":100.1,"offset_s":14,"source_s":1700000014}
