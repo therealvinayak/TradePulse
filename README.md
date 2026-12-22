@@ -1,66 +1,39 @@
 # TradePulse
 
-**Can a market data client tell whether a reconnect actually fixed a silent feed?**
+**Would you clear an alarm just because the connection came back?**
 
-TradePulse monitors a public WebSocket feed and tests recovery decisions in an isolated fault lab. An independent verifier waits for three fresh, advancing ticks on the replacement subscription. A price jump alone never triggers recovery.
+A price feed can keep sending old messages. TradePulse tracks when updates arrive and whether their timestamps move forward. In the fault lab, a separate verifier waits for three fresh updates before it clears an alarm.
 
-[Reviewer guide](REVIEW.md) · [Run the demo](#run-the-demo) · [Reproduce the evaluation](#reproduce-the-evaluation)
-
-| Mode | Source | Behaviour |
-| --- | --- | --- |
-| **LIVE** | Deriv public market data | Read-only discovery, monitoring and bounded capture |
-| **REPLAY** | A local JSONL file | Original arrival gaps on a virtual clock |
-| **SIMULATION** | Seeded synthetic feed | Local fault injection, recovery, verification and benchmarking |
-
-No account access, orders, paid services or credentials are needed. Live monitoring reports disconnects and stops. All recovery actions are confined to the simulator.
+![A silent feed recovers at 30 seconds. A feed replaying old timestamps escalates at 46 seconds.](docs/tradepulse.svg)
 
 ## Run the demo
 
-Use Python 3.13 as tested. From a fresh checkout on Windows PowerShell, run these commands.
+From the project folder in Windows PowerShell, using Python 3.13 as tested, run
 
 ```powershell
-git clone https://github.com/therealvinayak/TradePulse.git
-cd TradePulse
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py
 ```
 
-On macOS or Linux use `python3 -m venv .venv`, then `.venv/bin/python -m pip install -r requirements.txt` and `.venv/bin/python app.py`.
+On macOS or Linux use `python3 -m venv .venv` and replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`. Open [the local dashboard](http://127.0.0.1:8765). Stop it with Ctrl+C. The lab works offline after installation.
 
-Open **[http://127.0.0.1:8765](http://127.0.0.1:8765)**. The dashboard runs on your machine. After installation, the lab works offline. Stop it with Ctrl+C.
+Keep method C selected. The dashboard opens on **Silent feed**. Look for the alarm at 24 seconds and confirmation at 30. Then run **Stale replay after reconnect**. Messages arrive again, but the source clock stays frozen. Finally run **Price jump only** and check that recovery actions stay at zero.
 
-1. **Silent feed** opens automatically. Watch tick age reach six seconds and inspect the gap between detection and resolution.
-2. Choose **Stale replay after reconnect** and press **Run scenario**. The feed is sending messages again, but verification fails twice and escalates.
-3. Choose **Price jump only**. The market alert should appear with zero recovery actions.
-4. Open **Evaluation** for a matched comparison, then **History** to inspect a previous result.
+## What the comparison found
 
-## Reproduce the evaluation
+Across **700 simulated trials**, a two-gap rule matched the detector that also used machine learning. Adding a direct ping check verified 100 recoveries using 140 actions. The scripted investigator verified 100 using 150. The simulated network made the two causes of delay easy to tell apart.
 
-In another terminal, use the same virtual environment. The following examples use its Python interpreter.
+Open **Evaluation** for all five methods. The [study guide](docs/guide.md) walks through the code, evidence, trade-offs and live checks.
+
+## Reproduce the results
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v
-.\.venv\Scripts\python.exe benchmark.py
 .\.venv\Scripts\python.exe probe.py replay --health
+.\.venv\Scripts\python.exe benchmark.py
 ```
 
-The benchmark writes `data/benchmark.json` and `data/runs.csv`. The included synthetic replay has ticks at 0, 2, 4 and 14 seconds. The timer reports STALE at 10 seconds without waiting for the fourth tick.
+**REPLAY** uses a recording or the included synthetic example. **SIMULATION** runs the experiments and all automatic recovery. **LIVE** uses Deriv’s public read-only feed from the [command line](docs/guide.md#live-checks). No account, paid service or trading access is needed.
 
-## Optional live check
-
-Use the virtual environment's Python for these commands. Check that the instrument appears in discovery before subscribing.
-
-```powershell
-.\.venv\Scripts\python.exe probe.py symbols
-.\.venv\Scripts\python.exe probe.py watch --symbol R_100 --count 5
-.\.venv\Scripts\python.exe probe.py live --symbol R_100 --count 10
-```
-
-Omit `--count` from `watch` for continuous output. Change `--threshold 6` to adjust the illustrative inactivity limit. `live` saves 1–10,000 ticks in an ignored file under `data/`. Replay it with `python probe.py replay --health --file data/CAPTURE_NAME.jsonl` from an activated environment. An interrupted capture can leave a partial file.
-
-If connection fails, check `Resolve-DnsName api.derivws.com` separately from TLS and WebSocket errors. Never disable certificate checks. No automatic switch to replay occurs.
-
-## Scope
-
-This is a local engineering demonstration. The dashboard uses FastAPI, SQLite and a single HTML page with native SVG. The default investigator is a deterministic tool-calling test double. The optional Groq adapter has mock-transport tests only. Models use synthetic training sessions. See [method, measured results and limits](REVIEW.md) before drawing conclusions about live operation.
+Vinayak selected the problem, safety limits and evaluation goals. Codex assisted with the implementation, tests and documentation. This independent local prototype has no access to Deriv’s internal systems.

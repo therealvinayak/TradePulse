@@ -1,4 +1,5 @@
 """Small reproducible synthetic baselines. No live calibration is implied."""
+
 from functools import lru_cache
 from random import Random
 from statistics import median, pstdev
@@ -9,7 +10,7 @@ from sklearn.ensemble import IsolationForest
 def training_sessions():
     for seed in range(12):
         rng = Random(seed)
-        yield [rng.gauss(2, .18) for _ in range(64)], [rng.gauss(0, .001) for _ in range(64)]
+        yield [rng.gauss(2, 0.18) for _ in range(64)], [rng.gauss(0, 0.001) for _ in range(64)]
 
 
 def features(window):
@@ -21,10 +22,14 @@ def models():
     feeds, markets = [], []
     for gaps, returns in training_sessions():
         for end in range(5, len(gaps) + 1):
-            feeds.append(features(gaps[end-5:end]))
-            markets.append(features(returns[end-5:end]))
-    return tuple(IsolationForest(n_estimators=32, contamination=.015, random_state=17,
-                                 n_jobs=1).fit(samples) for samples in (feeds, markets))
+            feeds.append(features(gaps[end - 5 : end]))
+            markets.append(features(returns[end - 5 : end]))
+    return tuple(
+        IsolationForest(n_estimators=32, contamination=0.015, random_state=17, n_jobs=1).fit(
+            samples
+        )
+        for samples in (feeds, markets)
+    )
 
 
 @lru_cache(maxsize=512)
@@ -38,7 +43,7 @@ def market_signal(returns):
     history = returns[:-1]
     middle = median(history)
     mad = median(abs(x - middle) for x in history)
-    if abs(returns[-1] - middle) > max(.01, 6 * 1.4826 * mad):
+    if abs(returns[-1] - middle) > max(0.01, 6 * 1.4826 * mad):
         return "PRICE JUMP"
     return "NORMAL"
 

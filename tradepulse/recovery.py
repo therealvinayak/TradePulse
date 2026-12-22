@@ -1,4 +1,5 @@
 """Local recovery policy. Neither a model nor a socket acknowledgement can resolve an incident."""
+
 from dataclasses import dataclass, field
 from random import Random
 
@@ -12,8 +13,13 @@ class Verifier:
     last: int | None = None
 
     def check(self, now, subscription, source, valid):
-        if (not valid or subscription != self.subscription or now <= self.started
-                or source <= self.source_floor or not 0 <= now - source <= 2):
+        if (
+            not valid
+            or subscription != self.subscription
+            or now <= self.started
+            or source <= self.source_floor
+            or not 0 <= now - source <= 2
+        ):
             self.streak = 0
             return False
         if self.last is not None and now - self.last > 3:
@@ -41,15 +47,15 @@ class Coordinator:
         self.state = state
         self.events.append(dict(at=now, state=state, detail=detail))
 
-    def detect(self, now, symptom, source, investigate=None):
+    def detect(self, now, symptom, source, *, proposal=None, investigated=False):
         if self.state != "MONITORING" or symptom not in {"disconnect", "stale", "quality", "delay"}:
             return
         self.symptom = symptom
         self.record(now, "DETECTED", symptom)
         action = "reconnect" if symptom == "disconnect" else "resubscribe"
-        if symptom == "delay" and investigate:
-            self.record(now, "INVESTIGATING", "Checking timing and transport evidence")
-            proposal = investigate()
+        if symptom == "delay" and (investigated or proposal is not None):
+            if investigated:
+                self.record(now, "INVESTIGATING", "Checked timing and transport evidence")
             if proposal in ("reconnect", "resubscribe"):
                 action = proposal
             else:
@@ -76,7 +82,8 @@ class Coordinator:
             if self.attempts >= 2:
                 self.record(now, "ESCALATED", "Verification failed twice. Circuit open.")
             else:
-                delay = min(8, 2 ** self.attempts + Random(self.seed).randint(0, 1))
+                # There is only one retry. Seed the jitter for reproducible comparisons.
+                delay = 2 + Random(self.seed).randint(0, 1)
                 self.retry_at = now + delay
                 self.record(now, "COOLDOWN", f"No verified recovery. Retry in {delay}s.")
 

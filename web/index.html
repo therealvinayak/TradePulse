@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TradePulse | Feed reliability</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/dashboard.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+        <rect width="36" height="36" rx="9" fill="#68e3bf"/>
+        <path d="M4 19h7l4-10 6 19 4-12 2 3h5" stroke="#09231b" fill="none" stroke-width="2.7" stroke-linejoin="round"/>
+      </svg>
+      TradePulse
+    </div>
+    <nav aria-label="Main">
+      <button id="lab" aria-current="page">Fault lab</button>
+      <button id="bench">Evaluation</button>
+      <button id="history">History</button>
+    </nav>
+    <span class="tag">Simulation</span>
+  </header>
+  <main>
+    <div class="heading">
+      <h1 id="title">Feed reliability</h1>
+      <small id="meta"></small>
+    </div>
+    <form id="controls">
+      <label>Scenario
+        <select id="scenario"></select>
+      </label>
+      <label>Detection method
+        <select id="mode">
+          <option value="A">A · Basic rules</option>
+          <option value="B">B · Gap rule + ML</option>
+          <option value="C" selected>C · B + scripted investigator</option>
+          <option value="D">D · Gap rule alone</option>
+          <option value="E">E · Gap rule + ping check</option>
+        </select>
+      </label>
+      <button class="primary">Run scenario</button>
+    </form>
+    <p id="message" role="status"></p>
+    <div id="content"></div>
+    <footer>
+      <span>Local simulation with synthetic prices</span>
+      <a href="/docs">API reference</a>
+    </footer>
+  </main>
+</body>
+</html>

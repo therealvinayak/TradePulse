@@ -10,8 +10,9 @@ from unittest.mock import patch
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
-import deriv
-from probe import live, parse_tick, replay
+
+from probe import live, replay
+from tradepulse import deriv
 
 
 def packet(**values):
@@ -22,13 +23,19 @@ def packet(**values):
 
 class ProbeTests(unittest.IsolatedAsyncioTestCase):
     def test_repeated_price(self):
-        self.assertEqual(parse_tick(packet(epoch=11), "TEST")["price"], 42)
+        self.assertEqual(deriv.parse_tick(deriv.decode(packet(epoch=11)), "TEST")["price"], 42)
 
     def test_reject_invalid(self):
-        for raw in ["bad", "{}", packet(symbol="OTHER"), packet(epoch=None),
-                    packet(quote=True), packet(quote=float("nan"))]:
+        for raw in [
+            "bad",
+            "{}",
+            packet(symbol="OTHER"),
+            packet(epoch=None),
+            packet(quote=True),
+            packet(quote=float("nan")),
+        ]:
             with self.subTest(raw=raw), self.assertRaises(ValueError):
-                parse_tick(raw, "TEST")
+                deriv.parse_tick(deriv.decode(raw), "TEST")
 
     async def test_loopback(self):
         async def server(ws):
@@ -43,7 +50,7 @@ class ProbeTests(unittest.IsolatedAsyncioTestCase):
             with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
                 with contextlib.redirect_stdout(io.StringIO()) as out:
                     await live("live", "TEST", 2, f"ws://127.0.0.1:{port}")
-                    path, = Path("data").glob("*.jsonl")
+                    (path,) = Path("data").glob("*.jsonl")
                     replay(path)
                 self.assertEqual(out.getvalue().count("REPLAY |"), 2)
                 rows = [json.loads(line) for line in path.read_text().splitlines()]
@@ -75,7 +82,9 @@ class ProbeTests(unittest.IsolatedAsyncioTestCase):
                 port = listener.sockets[0].getsockname()[1]
                 try:
                     with self.assertRaises(ConnectionClosed):
-                        await asyncio.wait_for(live("watch", "TEST", None, f"ws://127.0.0.1:{port}"), 5)
+                        await asyncio.wait_for(
+                            live("watch", "TEST", None, f"ws://127.0.0.1:{port}"), 5
+                        )
                 finally:
                     checked.set()
         self.assertEqual(observed[0]["event"], "timer")

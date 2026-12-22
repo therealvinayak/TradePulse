@@ -1,9 +1,10 @@
 """Read-only Deriv public market data adapter."""
+
 import asyncio
 import json
 import time
 
-from monitoring import validate_tick
+from tradepulse.monitoring import validate_tick
 
 PUBLIC = "wss://api.derivws.com/trading/v1/options/ws/public"
 
@@ -29,12 +30,16 @@ async def discover(ws) -> dict:
     instruments = decode(await asyncio.wait_for(ws.recv(), timeout=15))["active_symbols"]
     if not isinstance(instruments, list):
         raise ValueError("Expected a list of instruments")
-    return {item["underlying_symbol"]: item.get("underlying_symbol_name", "")
-            for item in instruments if isinstance(item, dict)
-            and isinstance(item.get("underlying_symbol"), str)}
+    return {
+        item["underlying_symbol"]: item.get("underlying_symbol_name", "")
+        for item in instruments
+        if isinstance(item, dict) and isinstance(item.get("underlying_symbol"), str)
+    }
 
 
-async def updates(ws, symbol: str, *, monitor=False, start=None, ping_s=30):
+async def updates(
+    ws, symbol: str, *, monitor=False, start=None, ping_s=30, include_subscription=False
+):
     """One reader. Local timer and ping deadlines advance even during silence."""
     await ws.send(json.dumps({"ticks": symbol, "subscribe": 1}))
     clock = asyncio.get_running_loop().time
@@ -69,6 +74,12 @@ async def updates(ws, symbol: str, *, monitor=False, start=None, ping_s=30):
             if message.get("msg_type") == "ping":
                 continue
             tick = parse_tick(message, symbol)
+            if include_subscription:
+                subscription = message.get("subscription")
+                sid = subscription.get("id") if isinstance(subscription, dict) else None
+                if not isinstance(sid, str) or not sid.strip():
+                    raise ValueError("Missing subscription identity")
+                tick["subscription_id"] = sid
         except ValueError:
             if not monitor:
                 raise

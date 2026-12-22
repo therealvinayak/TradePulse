@@ -1,9 +1,17 @@
 """Single-stream observations. All elapsed times are seconds from session start."""
+
 import math
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
+from pathlib import Path
 
-Classifier = Callable[[float, float | None, float], str]
+SAMPLE = Path(__file__).with_name("sample.jsonl")
+
+
+def classify(now_s: float, last_valid_s: float | None, threshold_s: float) -> str:
+    if last_valid_s is None:
+        return "WAITING"
+    return "STALE" if now_s - last_valid_s >= threshold_s else "HEALTHY"
 
 
 def finite(value) -> bool:
@@ -24,14 +32,13 @@ def validate_tick(symbol, price, source_s, expected: str) -> dict:
 
 
 class StreamHealth:
-    def __init__(self, symbol: str, threshold_s: float, classify: Classifier | None,
-                 capacity: int = 60):
+    def __init__(self, symbol: str, threshold_s: float, capacity: int = 60):
         if not finite(threshold_s) or threshold_s <= 0 or capacity < 2:
             raise ValueError("Expected a positive threshold and at least two slots")
         self.symbol = symbol
         self.threshold_s = threshold_s
-        self.classify = classify
         self.recent = deque(maxlen=capacity)
+        self.last_progress_s = None
         self.accepted = self.invalid = self.late = 0
 
     def observe(self, tick: dict, now_s: float) -> str:
@@ -39,28 +46,43 @@ class StreamHealth:
         if self.recent and tick["source_s"] < self.recent[-1]["source_s"]:
             self.late += 1
             return "late"
+        # Use receipt time for both clocks. Exchange and local epochs can disagree.
+        if not self.recent or tick["source_s"] > self.recent[-1]["source_s"]:
+            self.last_progress_s = now_s
         self.recent.append(dict(tick, offset_s=now_s))
         self.accepted += 1
         return "tick"
 
     def snapshot(self, now_s: float, event: str) -> dict:
         last = self.recent[-1]["offset_s"] if self.recent else None
-        state = None
+        age = None if last is None else now_s - last
+        progress_age = None if self.last_progress_s is None else now_s - self.last_progress_s
+        reason = None
         if event == "disconnect":
             state = "DISCONNECTED"
-        elif self.classify is not None:
-            state = self.classify(now_s, last, self.threshold_s)
+        else:
+            state = classify(now_s, self.last_progress_s, self.threshold_s)
+            if state == "STALE":
+                reason = "no_valid_ticks" if age >= self.threshold_s else "source_time_stalled"
         mean_gap = None
         if len(self.recent) > 1:
             mean_gap = (last - self.recent[0]["offset_s"]) / (len(self.recent) - 1)
-        return dict(symbol=self.symbol, event=event, offset_s=now_s, state=state,
-                    age_s=None if last is None else now_s - last,
-                    mean_gap_s=mean_gap, accepted=self.accepted,
-                    invalid=self.invalid, late=self.late)
+        return dict(
+            symbol=self.symbol,
+            event=event,
+            offset_s=now_s,
+            state=state,
+            age_s=age,
+            progress_age_s=progress_age,
+            stale_reason=reason,
+            mean_gap_s=mean_gap,
+            accepted=self.accepted,
+            invalid=self.invalid,
+            late=self.late,
+        )
 
 
-def replay_health(rows: Iterable[dict], threshold_s: float,
-                  classify: Classifier | None) -> Iterator[dict]:
+def replay_health(rows: Iterable[dict], threshold_s: float) -> Iterator[dict]:
     """Advance a virtual one-second timer before each arrival, including ties."""
     health = None
     previous = timer = 0
@@ -75,13 +97,14 @@ def replay_health(rows: Iterable[dict], threshold_s: float,
             symbol = row.get("symbol")
             if not isinstance(symbol, str) or not symbol:
                 raise ValueError("First row must identify the replay instrument")
-            health = StreamHealth(symbol, threshold_s, classify)
+            health = StreamHealth(symbol, threshold_s)
         while timer <= now:
             yield health.snapshot(timer, "timer")
             timer += 1
         try:
-            tick = validate_tick(row.get("symbol"), row.get("price"),
-                                 row.get("source_s"), health.symbol)
+            tick = validate_tick(
+                row.get("symbol"), row.get("price"), row.get("source_s"), health.symbol
+            )
         except ValueError:
             health.invalid += 1
             event = "invalid"

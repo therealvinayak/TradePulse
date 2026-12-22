@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="690" viewBox="0 0 1040 690" role="img" aria-labelledby="title description">
+  <title id="title">TradePulse checks the time on each price update</title>
+  <desc id="description">Two simulations share the same start. The last fresh quote arrives at 18 seconds. At 24 seconds the timer raises an alarm. If the next three timestamps advance, recovery is confirmed at 30 seconds. If old timestamps keep repeating, the lab stops after two attempts at 46 seconds and asks for human review.</desc>
+  <style>
+    text{font-family:system-ui,Segoe UI,sans-serif;fill:#f2f6fd}
+    .muted{fill:#b2c1d2;font-size:17px}
+    .label{font-weight:600;font-size:15px;letter-spacing:1.8px}
+    .section{font-weight:600;font-size:24px}
+    .clock{font-family:ui-monospace,Consolas,monospace;font-size:25px;font-weight:600}
+    .green{fill:#69e4c1}.amber{fill:#ffbf79}
+    .times{font-size:16px;fill:#bccadb;text-anchor:middle}
+    .box{fill:#192435;stroke:#344256}
+  </style>
+  <rect width="1040" height="690" rx="22" fill="#0b111b"/>
+  <g transform="translate(38 32)">
+    <path d="M0 11h10l5-10 8 20 6-14 4 4h9" fill="none" stroke="#69e4c1" stroke-width="3" stroke-linejoin="round"/>
+    <text x="56" y="17" class="label green">TRADEPULSE</text>
+    <text x="965" y="17" text-anchor="end" class="label muted">SIMULATION  /  SEED 100</text>
+    <text x="0" y="73" font-size="36" font-weight="650">The connection is back. Are the prices fresh?</text>
+    <text y="110" class="muted">The feed normally sends one update every two seconds. Then it goes quiet.</text>
+  </g>
+  <path d="M80 221H364" fill="none" stroke="#69e4c1" stroke-width="3"/>
+  <path d="M364 221H790" fill="none" stroke="#ffbf79" stroke-width="3" stroke-dasharray="6 8"/>
+  <g fill="#69e4c1"><circle cx="80" cy="221" r="7"/><circle cx="222" cy="221" r="7"/><circle cx="364" cy="221" r="7"/></g>
+  <path d="M500 215l12 12m0-12-12 12m142-12 12 12m0-12-12 12" fill="none" stroke="#ffbf79" stroke-width="2.5"/>
+  <circle cx="790" cy="221" r="11" fill="#ffbf79"/>
+  <g class="times">
+    <text x="80" y="253">14 s</text><text x="222" y="253">16 s</text><text x="364" y="253">18 s</text>
+    <text x="506" y="253">20 s</text><text x="648" y="253">22 s</text><text x="790" y="253">24 s</text>
+  </g>
+  <text x="364" y="194" text-anchor="middle" class="green" font-size="17">Last update</text>
+  <text x="577" y="194" text-anchor="middle" class="amber" font-size="17">6 seconds of silence</text>
+  <text x="818" y="217" class="label amber">ALARM</text>
+  <text x="818" y="241" class="muted">Subscribe again</text>
+  <path d="M520 279v12H272v13m248-13h248v13" fill="none" stroke="#7187a2" stroke-width="1.6"/>
+  <path d="M266 298l6 6 6-6m484 0 6 6 6-6" fill="none" stroke="#7187a2" stroke-width="1.6"/>
+  <g transform="translate(36 316)">
+    <rect width="470" height="296" rx="16" fill="#111c29" stroke="#304052"/>
+    <text x="24" y="42" class="section">New updates arrive</text>
+    <text x="24" y="75" class="muted">Source time on the next three messages</text>
+    <g class="box"><rect x="24" y="96" width="128" height="61" rx="9"/><rect x="171" y="96" width="128" height="61" rx="9"/><rect x="318" y="96" width="128" height="61" rx="9"/></g>
+    <g text-anchor="middle" class="clock"><text x="88" y="135" class="green">26 s</text><text x="235" y="135" class="green">28 s</text><text x="382" y="135" class="green">30 s</text></g>
+    <text x="24" y="193" class="muted">The source clock advances each time.</text>
+    <path d="M24 215H446" stroke="#344256"/>
+    <path d="M26 252l7 7 15-18" stroke="#69e4c1" stroke-width="3" fill="none"/>
+    <text x="61" y="260" font-size="21" font-weight="600" class="green">30 s · Recovery confirmed</text>
+  </g>
+  <g transform="translate(534 316)">
+    <rect width="470" height="296" rx="16" fill="#111c29" stroke="#304052"/>
+    <text x="24" y="42" class="section">Old updates arrive</text>
+    <text x="24" y="75" class="muted">Source time on the next three messages</text>
+    <g class="box"><rect x="24" y="96" width="128" height="61" rx="9"/><rect x="171" y="96" width="128" height="61" rx="9"/><rect x="318" y="96" width="128" height="61" rx="9"/></g>
+    <g text-anchor="middle" class="clock"><text x="88" y="135" class="amber">18 s</text><text x="235" y="135" class="amber">18 s</text><text x="382" y="135" class="amber">18 s</text></g>
+    <text x="24" y="193" class="muted">The clock stays frozen through a second try.</text>
+    <path d="M24 215H446" stroke="#344256"/>
+    <path d="M34 240v14m0 5v3" stroke="#ffbf79" stroke-width="3" fill="none"/>
+    <text x="59" y="260" font-size="21" font-weight="600" class="amber">46 s · Stop for human review</text>
+  </g>
+  <text x="38" y="656" class="muted">A price can stay the same. The timestamp tells us when the source produced the update.</text>
+</svg>
